@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Trial of Olympus - Unlock the Chest</title>
+<style>
+    /* --- 遊戲全局設定與背景 --- */
+    * { box-sizing: border-box; touch-action: manipulation; user-select: none; -webkit-user-select: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    
+    body {
+        margin: 0; padding: 0; height: 100vh; overflow: hidden;
+        background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+        background-size: 400% 400%;
+        animation: gradientBG 15s ease infinite;
+        color: white; display: flex; align-items: center; justify-content: center;
+    }
+
+    @keyframes gradientBG {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+
+    #game-container { position: relative; width: 100%; max-width: 900px; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    
+    .screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity 0.5s ease; opacity: 0; pointer-events: none; }
+    .screen.active { opacity: 1; pointer-events: auto; }
+
+    /* --- 鎖頭輸入區 (Screen 1) --- */
+    .title-text { font-size: 2.5rem; font-weight: 900; color: #f7bc49; letter-spacing: 3px; margin-bottom: 10px; text-shadow: 0 4px 10px rgba(0,0,0,0.5); text-align: center; }
+    
+    /* 狀態提示字 */
+    .status-msg { height: 30px; font-size: 1.5rem; font-weight: bold; color: #ef4444; letter-spacing: 2px; margin-bottom: 20px; opacity: 0; transition: 0.2s; text-shadow: 0 0 10px rgba(239, 68, 68, 0.8); }
+    .status-msg.show { opacity: 1; }
+
+    /* 四格密碼框容器 */
+    .passcode-container { display: flex; gap: 15px; margin-bottom: 40px; }
+    
+    /* 獨立密碼格 */
+    .slot {
+        width: 70px; height: 90px;
+        background: rgba(0, 0, 0, 0.6);
+        border: 3px solid rgba(255, 255, 255, 0.2);
+        border-radius: 12px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 3.5rem; font-weight: bold; color: #fff;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        transition: all 0.2s ease;
+    }
+    
+    .slot.filled { border-color: #f7bc49; box-shadow: 0 0 15px rgba(247, 188, 73, 0.4); }
+    .slot.active { border-color: #3b82f6; box-shadow: 0 0 20px rgba(59, 130, 246, 0.6); transform: translateY(-5px); }
+    
+    /* 錯誤與成功動畫 */
+    .passcode-container.error .slot { border-color: #ef4444; color: #ef4444; animation: shake 0.5s; box-shadow: 0 0 15px rgba(239, 68, 68, 0.5); }
+    .passcode-container.success .slot { border-color: #22c55e; color: #22c55e; box-shadow: 0 0 20px rgba(34, 197, 94, 0.6); transform: scale(1.05); }
+
+    @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-8px); }
+        50% { transform: translateX(8px); }
+        75% { transform: translateX(-8px); }
+    }
+
+    /* 虛擬鍵盤 */
+    .keyboard { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 95%; max-width: 650px; }
+    .key {
+        background: rgba(255, 255, 255, 0.1); border: 2px solid rgba(255,255,255,0.3); border-radius: 10px;
+        color: white; font-size: 2rem; font-weight: bold; padding: 15px 0; width: calc(14% - 10px); 
+        cursor: pointer; transition: 0.1s; display: flex; justify-content: center; align-items: center;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    }
+    .key:active { background: #f7bc49; color: #000; transform: scale(0.9); border-color: #f7bc49; }
+    .key.action-key { width: calc(30% - 10px); background: rgba(239, 68, 68, 0.2); font-size: 1.5rem; }
+    .key.action-key:active { background: #ef4444; color: white;}
+
+    /* --- 寶箱區 (Screen 2) --- */
+    #chest-wrap { max-width: 500px; width: 90%; position: relative; margin-top: -50px;}
+    
+    .team-announce { font-size: 3rem; font-weight: 900; color: #fff; text-shadow: 0 0 20px rgba(255,255,255,0.5); margin-bottom: 20px; text-align: center; opacity: 0; transform: translateY(-20px); transition: 0.5s; }
+    .team-announce.show { opacity: 1; transform: translateY(0); }
+
+    .score-popup {
+        position: absolute; top: 40%; left: 50%; transform: translate(-50%, 0) scale(0.5);
+        font-size: 6rem; font-weight: 900; color: #FFF101; text-shadow: 0 10px 30px rgba(216, 18, 125, 0.8), 0 0 10px #D8127D;
+        opacity: 0; pointer-events: none; z-index: 100;
+    }
+    .score-popup.animate { animation: popUpScore 2s forwards cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+
+    @keyframes popUpScore {
+        0% { opacity: 0; transform: translate(-50%, 50px) scale(0.5); }
+        20% { opacity: 1; transform: translate(-50%, -80px) scale(1.2); }
+        80% { opacity: 1; transform: translate(-50%, -100px) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -150px) scale(1.1); }
+    }
+
+    .btn-continue {
+        background: #D8127D; color: #FFF101; padding: 15px 50px; font-size: 1.5rem; font-weight: 700;
+        border: none; border-radius: 50px; cursor: pointer; text-transform: uppercase; box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        opacity: 0; pointer-events: none; transition: 0.5s; margin-top: 30px;
+    }
+    .btn-continue.show { opacity: 1; pointer-events: auto; }
+    .btn-continue:active { transform: scale(0.95); }
+
+    /* SVG 寶箱樣式 */
+    #chest .cls-1 { fill: #573e1d; } #chest .cls-2 { fill: #3c2415; } #chest .cls-3 { fill: #f7bc49; } #chest .cls-4 { fill: #885d26; } #chest .cls-5 { fill: #3a2415; } #chest .cls-6 { fill: #f9ed24; }
+    #chest .cls-7 { clip-path: url(#clip-path); } #chest .cls-8 { clip-path: url(#clip-path-2); } #chest .cls-9 { clip-path: url(#clip-path-3); } #chest .cls-10 { fill: #ffe30a; } #chest .cls-11 { clip-path: url(#clip-path-4); }
+    #chest .cls-12, #chest .cls-17 { fill: none; stroke: #3c2415; stroke-miterlimit: 10; } #chest .cls-12 { stroke-width: 22.6px; } #chest .cls-13 { clip-path: url(#clip-path-5); } #chest .cls-14 { fill: #fed00d; } #chest .cls-15 { clip-path: url(#clip-path-6); }
+    #chest .cls-16 { fill: #5b3d1b; } #chest .cls-17 { stroke-width: 23.52px; } #chest .cls-18 { clip-path: url(#clip-path-7); } #chest .cls-19, #chest .cls-24, #chest .cls-25, #chest .cls-26 { fill: #fff; }
+    #chest .cls-19 { opacity: 0.34; } #chest .cls-20 { clip-path: url(#clip-path-8); } #chest .cls-21 { clip-path: url(#clip-path-9); } #chest .cls-22 { clip-path: url(#clip-path-10); } #chest .cls-23 { fill: #f9ed32; } #chest .cls-24 { opacity: 0.65; } #chest .cls-25 { opacity: 0.86; }
+    #chest-sparkles, #chest-lock, #chest-top, #chest-bottom { transform-origin: 250px 200px; }
+
+    #chest.shake-chest #chest-lock, #chest.shake-chest #chest-top, #chest.shake-chest #chest-sparkles { animation: shakeChestTop 1.2s infinite ease; }
+    #chest.shake-chest #chest-bottom { animation: shakeChestBottom 1.2s infinite ease; }
+    #chest.open-chest #chest-lock { animation: openLock 3s ease forwards; }
+    #chest.open-chest #chest-top { animation: openChestTop 3s ease forwards; }
+    #chest.open-chest #chest-sparkles { opacity: 0; transition: .6s ease; }
+
+    #chest-sparkles #sparkle_mid { opacity: 0; animation: fadeIn 2s infinite alternate; }
+    #chest-sparkles #sparkle_left { opacity: 0; animation: fadeIn 2s infinite alternate 0.75s; }
+    #chest-sparkles #sparkle_right { opacity: 0; animation: fadeIn 2s infinite alternate 1.5s; }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes shakeChestBottom { 0% { transform: translateY(0) rotate(0deg) } 15% { transform: translateY(-5px) rotate(-2deg) } 25% { transform: translateY(-10px) rotate(0deg) } 60% { transform: translateY(0) rotate(0deg) } }
+    @keyframes shakeChestTop { 0% { transform: translateY(0) rotate(0deg) } 15% { transform: translateY(-10px) rotate(2deg) } 25% { transform: translateY(-20px) rotate(-2deg) } 35% { transform: translateY(-20px) rotate(2deg) } 60% { transform: translateY(0) rotate(0deg) } }
+    @keyframes openLock { 0% { transform: rotate(0deg) scale(1); opacity: 1 } 8% { transform: rotate(4deg) scale(1); opacity: 1 } 17% { transform: rotate(-6deg) scale(1); opacity: 1 } 24% { transform: rotate(5deg) scale(1); opacity: 1 } 30% { transform: rotate(-8deg) scale(1); opacity: 1 } 45% { transform: rotate(-8deg) scale(2); opacity: 0 } 100% { transform: rotate(0deg) scale(2); opacity: 0 } }
+    @keyframes openChestTop { 0% { transform: translateY(0); opacity: 1; } 35% { transform: translateY(0); opacity: 1; } 45% { transform: translateY(-8%); opacity: 1; } 75% { transform: translateY(-20%); opacity: 0; } 100% { transform: translateY(-20%); opacity: 0; } }
+    
+</style>
+</head>
+<body>
+
+<div id="game-container">
+    
+    <div id="screen-lock" class="screen active">
+        <div class="title-text">ENTER PASSCODE</div>
+        <div id="status-msg" class="status-msg">ACCESS DENIED</div>
+        
+        <div id="passcode-container" class="passcode-container">
+            <div class="slot active" id="slot-0"></div>
+            <div class="slot" id="slot-1"></div>
+            <div class="slot" id="slot-2"></div>
+            <div class="slot" id="slot-3"></div>
+        </div>
+
+        <div class="keyboard" id="keyboard">
+            </div>
+    </div>
+
+    <div id="screen-chest" class="screen">
+        <div id="team-name" class="team-announce">TEAM NAME</div>
+        <div id="chest-wrap">
+            <div id="score-text" class="score-popup">+15</div>
+            <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 -50 500 400" id="chest" class="shake-chest"><defs><clipPath id="clip-path"><rect class="cls-1" x="115.28" y="168.67" width="275.85" height="130.18"/></clipPath><clipPath id="clip-path-2"><rect class="cls-2" x="45.02" y="167.49" width="410.31" height="44.75" rx="19.76"/></clipPath><clipPath id="clip-path-3"><rect class="cls-3" x="61.56" y="184.2" width="13.99" height="73.92" rx="7"/></clipPath><clipPath id="clip-path-4"><rect class="cls-3" x="425.19" y="184.2" width="13.99" height="73.92" rx="7"/></clipPath><clipPath id="clip-path-5"><polygon class="cls-3" points="398.15 303.73 99.7 303.73 99.7 167.25 122.3 167.25 122.3 281.13 375.55 281.13 375.55 167.25 398.15 167.25 398.15 303.73"/></clipPath><clipPath id="clip-path-6"><circle class="cls-4" cx="153.22" cy="249.46" r="12"/></clipPath><clipPath id="clip-path-7"><polygon class="cls-3" points="409.93 192.24 87.04 192.24 87.04 30.79 110.56 30.79 110.56 168.72 386.41 168.72 386.41 30.79 409.93 30.79 409.93 192.24"/></clipPath><clipPath id="clip-path-8"><rect class="cls-3" x="237.79" y="30.79" width="23.52" height="153.96"/></clipPath><clipPath id="clip-path-9"><circle class="cls-4" cx="368.5" cy="167.49" r="12"/></clipPath><clipPath id="clip-path-10"><rect class="cls-3" x="201.18" y="145.5" width="95.67" height="83.43"/></clipPath></defs><g id="Lag_2" data-name="Lag 2"><g id="Layer_1" data-name="Layer 1"><g id="chest-bottom"><polygon class="cls-5" points="378.28 170.42 366.31 123.87 130.2 123.87 117.42 172.75 378.28 170.42"/><polygon class="cls-1" points="133.42 126.08 133.42 167.49 122.3 167.49 133.42 126.08"/><polygon class="cls-1" points="375.55 167.25 363.54 167.25 363.54 125.86 375.55 167.25"/><ellipse class="cls-6" cx="248.68" cy="178.45" rx="126.38" ry="36.8"/><rect class="cls-1" x="115.28" y="168.67" width="275.85" height="130.18"/><g class="cls-7"><rect class="cls-4" x="78.51" y="246.01" width="393.48" height="6.72"/></g><rect class="cls-2" x="45.02" y="167.49" width="410.31" height="44.75" rx="19.76"/><g class="cls-8"><rect class="cls-4" y="156.9" width="496.25" height="33.24"/></g><rect class="cls-3" x="61.56" y="184.2" width="13.99" height="73.92" rx="7"/><g class="cls-9"><rect class="cls-10" x="38.82" y="117.12" width="29.73" height="208.08"/></g><rect class="cls-3" x="425.19" y="184.2" width="13.99" height="73.92" rx="7"/><g class="cls-11"><rect class="cls-10" x="402.45" y="117.12" width="29.73" height="208.08"/></g><polyline class="cls-12" points="117.42 167.67 117.42 298.84 393.27 298.84 393.27 167.67"/><polygon class="cls-3" points="398.15 303.73 99.7 303.73 99.7 167.25 122.3 167.25 122.3 281.13 375.55 281.13 375.55 167.25 398.15 167.25 398.15 303.73"/><g class="cls-13"><rect class="cls-10" x="76.88" y="164" width="29.73" height="146.08"/><rect class="cls-10" x="122.48" y="164.22" width="264.1" height="125.08"/></g><polygon class="cls-3" points="122.3 167.25 133.42 126.08 363.54 126.08 375.55 167.25 398.15 167.25 381.71 121.65 117.42 121.65 99.7 167.25 122.3 167.25"/><polygon class="cls-10" points="106.61 167.67 124.11 121.65 117.42 121.65 99.7 167.25 106.61 167.67"/><polygon class="cls-14" points="386.58 167.49 371.79 125.86 363.54 125.86 375.55 167.25 386.58 167.49"/><circle class="cls-4" cx="153.22" cy="249.46" r="12"/><g class="cls-15"><circle class="cls-2" cx="153.22" cy="243.24" r="12"/></g></g><g id="chest-top"><rect class="cls-16" x="102.45" y="35.07" width="299.37" height="149.69"/><rect class="cls-2" x="153.22" y="39.8" width="56.15" height="93.85"/><rect class="cls-4" x="144.67" y="35.07" width="56.15" height="90.43"/><rect class="cls-2" x="305.04" y="39.8" width="56.15" height="93.85"/><rect class="cls-4" x="296.85" y="39.8" width="56.15" height="85.7"/><polyline class="cls-17" points="104.59 35.07 104.59 184.75 403.96 184.75 403.96 35.07"/><polygon class="cls-3" points="409.93 192.24 87.04 192.24 87.04 30.79 110.56 30.79 110.56 168.72 386.41 168.72 386.41 30.79 409.93 30.79 409.93 192.24"/><g class="cls-18"><polygon class="cls-10" points="96.36 213.21 66.63 213.21 66.63 5.13 96.36 5.13 125.06 30.94 125.06 39.19 96.36 39.33 96.36 213.21"/><rect class="cls-10" x="222.84" y="5.13" width="29.73" height="208.08"/><polygon class="cls-10" points="393.27 173.33 110.56 173.33 110.56 28.47 421.74 28.47 421.3 37.51 393.27 37.08 393.27 173.33"/></g><rect class="cls-19" x="110.56" y="35.07" width="275.85" height="9.47"/><rect class="cls-3" x="237.79" y="30.79" width="23.52" height="153.96"/><g class="cls-20"><polygon class="cls-10" points="246.15 214.03 216.42 214.03 216.42 0 246.15 0 269.66 37.41 246.15 37.41 246.15 214.03"/></g><circle class="cls-4" cx="368.5" cy="167.49" r="12"/><g class="cls-21"><circle class="cls-2" cx="368.5" cy="161.27" r="12"/></g></g><g id="chest-lock"><rect class="cls-2" x="207.23" y="153.94" width="95.67" height="83.43"/><rect class="cls-3" x="201.18" y="145.5" width="95.67" height="83.43"/><g class="cls-22"><polygon class="cls-23" points="168.47 107.57 329.12 268.9 305.6 106.39 168.47 107.57"/></g><path class="cls-2" d="M250.79,208h0a6.86,6.86,0,0,1-6.82-7.61l2.36-21.72h8.93l2.36,21.72A6.87,6.87,0,0,1,250.79,208Z"/><circle class="cls-2" cx="250.79" cy="178.67" r="12.47"/><rect class="cls-24" x="201.18" y="144.18" width="95.67" height="11.01"/><rect class="cls-25" x="201.11" y="144.13" width="95.74" height="3.72"/></g><g id="chest-sparkles"><path id="sparkle_mid" class="cls-26" d="M207.1,115.46S187.64,110,183.29,91.65c-4.65,19.17-23.82,23.81-23.82,23.81s18.39,4.39,23.82,23.82C187.42,119.6,207.1,115.46,207.1,115.46Z"/><path id="sparkle_left" class="cls-26" d="M177,159s-13.23-3.7-16.19-16.18c-3.16,13-16.18,16.18-16.18,16.18s12.5,3,16.18,16.19C163.66,161.78,177,159,177,159Z"/><path id="sparkle_right" class="cls-26" d="M349.3,122.91s-13.22-3.7-16.18-16.18c-3.16,13-16.19,16.18-16.19,16.18s12.5,3,16.19,16.19C335.93,125.72,349.3,122.91,349.3,122.91Z"/></g></g></g></svg>
+        </div>
+        <button class="btn-continue" id="btn-next">CONTINUE</button>
+    </div>
+
+</div>
+
+<script>
+    // --- 音效產生引擎 (Web Audio API) ---
+    // 完全不需外部檔案，直接由瀏覽器合成音效！
+    let audioCtx;
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, type, duration, vol=0.1) {
+        initAudio();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    // 各種專屬音效
+    function soundKeypress() { playTone(800, 'sine', 0.1, 0.05); } // 輕快的滴聲
+    function soundError() { 
+        playTone(150, 'sawtooth', 0.3, 0.2); 
+        setTimeout(() => playTone(120, 'sawtooth', 0.4, 0.2), 150); 
+    } // 錯誤警報
+    function soundSuccess() { 
+        playTone(440, 'sine', 0.15, 0.1); 
+        setTimeout(() => playTone(554, 'sine', 0.15, 0.1), 100); 
+        setTimeout(() => playTone(659, 'sine', 0.4, 0.1), 200); 
+    } // 密碼正確音
+    function soundScore() {
+        // 寶箱打開，分數噴出時的勝利和弦音
+        playTone(523.25, 'sine', 1, 0.15); // C5
+        playTone(659.25, 'sine', 1, 0.15); // E5
+        playTone(783.99, 'sine', 1, 0.15); // G5
+        playTone(1046.50, 'sine', 1, 0.15); // C6
+    }
+
+    // --- 遊戲狀態管理 ---
+    let currentInput = "";
+    const MAX_LENGTH = 4;
+    let firstTeamScored = false; 
+    let athensUnlocked = false;
+    let spartaUnlocked = false;
+    let isLocked = false; 
+
+    // --- DOM 元素綁定 ---
+    const passcodeContainer = document.getElementById('passcode-container');
+    const slots = [
+        document.getElementById('slot-0'), document.getElementById('slot-1'),
+        document.getElementById('slot-2'), document.getElementById('slot-3')
+    ];
+    const statusMsg = document.getElementById('status-msg');
+    const keyboardContainer = document.getElementById('keyboard');
+    const screenLock = document.getElementById('screen-lock');
+    const screenChest = document.getElementById('screen-chest');
+    const chest = document.getElementById('chest');
+    const scoreText = document.getElementById('score-text');
+    const teamName = document.getElementById('team-name');
+    const btnNext = document.getElementById('btn-next');
+
+    // --- 建立觸控虛擬鍵盤 ---
+    const keys = [
+        'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P',
+        'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L',
+        'Z', 'X', 'C', 'V', 'B', 'N', 'M'
+    ];
+
+    function buildKeyboard() {
+        keys.forEach(k => {
+            const btn = document.createElement('button');
+            btn.className = 'key';
+            btn.innerText = k;
+            btn.onclick = () => { initAudio(); handleInput(k); };
+            keyboardContainer.appendChild(btn);
+        });
+        
+        const delBtn = document.createElement('button');
+        delBtn.className = 'key action-key';
+        delBtn.innerText = 'DEL';
+        delBtn.onclick = () => { 
+            if(isLocked) return;
+            initAudio(); soundKeypress();
+            currentInput = currentInput.slice(0, -1); 
+            updateDisplay(); 
+        };
+        
+        const clearBtn = document.createElement('button');
+        clearBtn.className = 'key action-key';
+        clearBtn.innerText = 'CLEAR';
+        clearBtn.onclick = () => { 
+            if(isLocked) return;
+            initAudio(); soundKeypress();
+            currentInput = ""; 
+            updateDisplay(); 
+        };
+
+        keyboardContainer.appendChild(delBtn);
+        keyboardContainer.appendChild(clearBtn);
+    }
+
+    function updateDisplay() {
+        passcodeContainer.classList.remove('error', 'success');
+        statusMsg.classList.remove('show');
+        
+        for (let i = 0; i < MAX_LENGTH; i++) {
+            if (i < currentInput.length) {
+                slots[i].innerText = currentInput[i];
+                slots[i].classList.add('filled');
+                slots[i].classList.remove('active');
+            } else {
+                slots[i].innerText = "";
+                slots[i].classList.remove('filled');
+                if (i === currentInput.length) {
+                    slots[i].classList.add('active');
+                } else {
+                    slots[i].classList.remove('active');
+                }
+            }
+        }
+        if(currentInput.length === MAX_LENGTH) checkPasscode();
+    }
+
+    function handleInput(char) {
+        if(isLocked) return;
+        if(currentInput.length < MAX_LENGTH) {
+            soundKeypress(); // 播放按鍵音
+            currentInput += char;
+            updateDisplay();
+        }
+    }
+
+    // --- 密碼驗證與給分 ---
+    function checkPasscode() {
+        isLocked = true; 
+        slots.forEach(s => s.classList.remove('active')); 
+
+        setTimeout(() => {
+            if(currentInput === "ZEUS") {
+                if(athensUnlocked) return showError("TEAM ATHENS ALREADY OPENED!");
+                athensUnlocked = true;
+                soundSuccess(); // 播放正確音效
+                triggerUnlock("TEAM ATHENS");
+            } 
+            else if(currentInput === "HERA") {
+                if(spartaUnlocked) return showError("TEAM SPARTA ALREADY OPENED!");
+                spartaUnlocked = true;
+                soundSuccess(); // 播放正確音效
+                triggerUnlock("TEAM SPARTA");
+            } 
+            else {
+                soundError(); // 播放錯誤警報聲
+                showError("ACCESS DENIED");
+            }
+        }, 300); 
+    }
+
+    function showError(msg) {
+        passcodeContainer.classList.add('error');
+        statusMsg.innerText = msg;
+        statusMsg.classList.add('show');
+        
+        setTimeout(() => {
+            currentInput = "";
+            isLocked = false;
+            updateDisplay();
+        }, 1500);
+    }
+
+    function triggerUnlock(team) {
+        passcodeContainer.classList.add('success');
+        let points = firstTeamScored ? 8 : 15;
+        firstTeamScored = true; 
+
+        setTimeout(() => {
+            screenLock.classList.remove('active');
+            screenChest.classList.add('active');
+            
+            chest.className = 'shake-chest';
+            scoreText.classList.remove('animate');
+            teamName.classList.remove('show');
+            btnNext.classList.remove('show');
+            
+            teamName.innerText = team + " UNLOCKED!";
+            scoreText.innerText = "+" + points;
+
+            setTimeout(() => {
+                chest.classList.remove('shake-chest');
+                chest.classList.add('open-chest');
+                teamName.classList.add('show');
+                
+                setTimeout(() => {
+                    soundScore(); // 播放寶箱噴出分數的音效
+                    scoreText.classList.add('animate');
+                    
+                    setTimeout(() => {
+                        btnNext.classList.add('show');
+                        if(athensUnlocked && spartaUnlocked) {
+                            btnNext.innerText = "GAME OVER";
+                        }
+                    }, 2500);
+                }, 1200);
+            }, 1000);
+        }, 800);
+    }
+
+    btnNext.addEventListener('click', () => {
+        soundKeypress();
+        if(athensUnlocked && spartaUnlocked) {
+            alert("Congratulations to both teams! The Trial is complete.");
+            return; 
+        }
+        screenChest.classList.remove('active');
+        screenLock.classList.add('active');
+        currentInput = "";
+        isLocked = false;
+        updateDisplay();
+    });
+
+    // 初始化
+    buildKeyboard();
+    updateDisplay();
+
+</script>
+</body>
+</html>
